@@ -1,6 +1,6 @@
 {
   "name": "export",
-  "version": "0.2.0",
+  "version": "26.12.8-alpha.1436",
   "description": "Document export and import: job history, the Export page's collection downloads, batch ZIP, restore into a vector collection (/api/export/*). Replaces the export extension of core.",
   "entry": "./index.ts",
   "tier": "standard",

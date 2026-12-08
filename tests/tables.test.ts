@@ -33,7 +33,7 @@ afterAll(() => w?.cleanup());
 function fill(sqlite: Database): void {
   for (const table of TABLES) {
     const info = sqlite.query(`PRAGMA table_info("${table.name}")`).all() as Array<{ name: string; type: string; pk: number }>;
-    if (info.length === 0) continue;   // a table core creates later (oracle_vector_documents): absent here, and read as []
+    if (info.length === 0) continue;   // a table core creates later, or one that left for a plugin: absent here, and read as []
     const before = (sqlite.query(`SELECT count(*) AS n FROM "${table.name}"`).get() as { n: number }).n;
     if (before > 0) continue;
     const values = info.map((c) => (/INT/i.test(c.type) ? 1_700_000_123 : /REAL|FLOA|DOUB/i.test(c.type) ? 1.5 : /^\{|json/i.test(c.name) || c.name === 'metadata' || c.name === 'child_trace_ids' ? '{"a":[1,2]}' : `v-${c.name}`));
@@ -42,8 +42,13 @@ function fill(sqlite: Database): void {
 }
 
 describe.skipIf(!hasCore)('ex-tables.json is arra\'s schema', () => {
+  // Always against the checkout under test, never a frozen list: a table that moves out to a plugin (or into core) fails here with its name,
+  // and `just tables` is the whole fix. The parity tests are not touched by it: they replay on golden/tables.json.
   test('no drift: the file equals what the checkout\'s drizzle schema gives (run `just tables` to refresh)', async () => {
-    expect(TABLES).toEqual(JSON.parse(JSON.stringify(await readCoreTables(CORE))));
+    const now = JSON.parse(JSON.stringify(await readCoreTables(CORE))) as typeof TABLES;
+    const names = (list: typeof TABLES) => list.map((t) => t.name);
+    expect({ added: names(now).filter((n) => !tableNames().includes(n)), removed: tableNames().filter((n) => !names(now).includes(n)) }).toEqual({ added: [], removed: [] });
+    expect(TABLES).toEqual(now);
   });
 
   const missing = () => TABLES.filter((t) => (w.sqlite.query(`PRAGMA table_info("${t.name}")`).all() as unknown[]).length === 0).map((t) => t.name);
@@ -54,7 +59,11 @@ describe.skipIf(!hasCore)('ex-tables.json is arra\'s schema', () => {
   });
 
   test('a table that does not exist reads as no rows (core: isMissingTableError)', () => {
-    expect(missing()).toContain('oracle_vector_documents');
+    // a name no schema will ever have, so the test does not depend on which table core creates late or has handed to a plugin
+    const ghost = { name: 'arra_export_no_such_table', columns: [['id', 'id', 'text'], ['n', 'n', 'int']] } as (typeof TABLES)[number];
+    expect((w.sqlite.query(`PRAGMA table_info("${ghost.name}")`).all() as unknown[]).length).toBe(0);
+    expect(selectRows(w.sqlite, ghost)).toEqual([]);
+    expect(selectRows(w.sqlite, ghost, 'some-tenant')).toEqual([]);
     for (const name of missing()) expect(selectRows(w.sqlite, TABLES.find((t) => t.name === name)!)).toEqual([]);
   });
 

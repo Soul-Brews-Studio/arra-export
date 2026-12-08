@@ -1,0 +1,48 @@
+/* export.page.css: the Export page bundle's own stylesheet. The Studio's CSS only holds the utility classes its own
+   sources use, so everything the page draws beyond the shared UI.* classes (buttons, input, select, toggle) is a scoped
+   `ex-*` class here. Colours come from the Studio's @theme tokens (with the same values as fallback). Linked while the
+   page is mounted. */
+.ex-section { min-width: 0; background: var(--color-bg-card, #0f0f14); border: 1px solid var(--color-border, rgba(255, 255, 255, 0.08)); border-radius: 0.75rem; padding: 1rem; }
+@media (min-width: 768px) { .ex-section { padding: 1.5rem; } }
+.ex-section-title { margin: 0; font-size: 1.125rem; line-height: 1.75rem; font-weight: 600; color: var(--color-text-primary, #e0e0e0); }
+.ex-section-sub { margin: 0.25rem 0 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--color-text-secondary, #a8a8a8); }
+.ex-section-body { margin-top: 1rem; }
+.ex-mb { margin-bottom: 1.5rem; }
+.ex-mt { margin-top: 1rem; }
+.ex-w-full { width: 100%; }
+.ex-nolink { text-decoration: none; }
+
+.ex-row { display: flex; flex-direction: column; gap: 0.5rem; }
+@media (min-width: 640px) { .ex-row { flex-direction: row; } }
+.ex-loading { text-align: center; font-size: 0.875rem; line-height: 1.25rem; color: var(--color-text-secondary, #a8a8a8); padding: 2rem 0; }
+.ex-error-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1rem; margin-bottom: 1.5rem; border-radius: 0.5rem; font-size: 0.875rem; line-height: 1.25rem; border: 1px solid rgba(248, 113, 113, 0.25); background: rgba(248, 113, 113, 0.1); color: #fca5a5; }
+.ex-grid { display: grid; gap: 1.5rem; margin-bottom: 1.5rem; }
+@media (min-width: 1024px) { .ex-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ex-desc { margin: 0.5rem 0 0; font-size: 0.75rem; line-height: 1rem; color: var(--color-text-secondary, #a8a8a8); }
+.ex-empty { margin: 0.75rem 0 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--color-text-muted, #8c8c8c); }
+.ex-check { display: flex; cursor: pointer; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; padding: 0.625rem 0.75rem; border-radius: 0.5rem; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); font-size: 0.875rem; line-height: 1.25rem; color: var(--color-text-primary, #e0e0e0); }
+
+.ex-formats { display: grid; gap: 0.5rem; }
+.ex-format { display: flex; cursor: pointer; align-items: flex-start; gap: 0.75rem; padding: 0.625rem 0.75rem; border-radius: 0.5rem; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); font-size: 0.875rem; line-height: 1.25rem; transition: all 0.15s; }
+.ex-format:hover { background: rgba(255, 255, 255, 0.05); }
+.ex-format-on, .ex-format-on:hover { border-color: rgba(100, 181, 246, 0.4); background: rgba(100, 181, 246, 0.1); }
+.ex-format-radio { margin-top: 0.25rem; }
+.ex-format-label { display: block; font-weight: 500; color: var(--color-text-primary, #e0e0e0); }
+.ex-format-detail { font-size: 0.75rem; line-height: 1rem; color: var(--color-text-secondary, #a8a8a8); }
+
+.ex-progress-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.ex-pill { border-radius: 0.375rem; border: 1px solid; padding: 0.25rem 0.625rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; line-height: 1rem; }
+.ex-pill-idle { border-color: rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.03); color: rgba(255, 255, 255, 0.5); }
+.ex-pill-starting, .ex-pill-running { border-color: rgba(100, 181, 246, 0.3); background: rgba(100, 181, 246, 0.1); color: #64b5f6; }
+.ex-pill-done { border-color: rgba(52, 211, 153, 0.25); background: rgba(52, 211, 153, 0.1); color: #6ee7b7; }
+.ex-pill-error { border-color: rgba(248, 113, 113, 0.25); background: rgba(248, 113, 113, 0.1); color: #fca5a5; }
+.ex-bar { margin-top: 1rem; height: 0.375rem; border-radius: 9999px; background: rgba(255, 255, 255, 0.06); }
+.ex-bar-fill { height: 100%; border-radius: 9999px; transition: all 0.15s; }
+.ex-bar-run { background: var(--color-accent, #64b5f6); }
+.ex-bar-done { background: #34d399; }
+.ex-bar-error { background: #f87171; }
+.ex-facts { display: grid; gap: 0.75rem; margin: 1rem 0 0; font-size: 0.875rem; line-height: 1.25rem; }
+@media (min-width: 640px) { .ex-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ex-facts dt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: rgba(255, 255, 255, 0.4); }
+.ex-facts dd { margin: 0.25rem 0 0; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; line-height: 1rem; color: rgba(255, 255, 255, 0.8); }
+.ex-error-text { margin: 1rem 0 0; padding: 0.5rem 0.75rem; border-radius: 0.5rem; border: 1px solid rgba(248, 113, 113, 0.25); background: rgba(248, 113, 113, 0.1); font-size: 0.875rem; line-height: 1.25rem; color: #fca5a5; }

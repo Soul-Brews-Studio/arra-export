@@ -1,0 +1,169 @@
+{
+  "name": "export",
+  "version": "0.1.0",
+  "description": "Document export and import: job history, the Export page's collection downloads, batch ZIP, restore into a vector collection. Replaces the export extension of core.",
+  "entry": "./index.ts",
+  "tier": "standard",
+  "lifecycle": {
+    "init": "init"
+  },
+  "db": {
+    "migrations": "./migrations",
+    "tables": [
+      "export_jobs"
+    ],
+    "adopts": [
+      "export_jobs"
+    ]
+  },
+  "pages": [
+    {
+      "path": "/export",
+      "bundle": "export.page.mjs",
+      "css": "export.page.css"
+    }
+  ],
+  "menu": [
+    {
+      "section": "settings",
+      "label": "Export",
+      "path": "/export",
+      "order": 70
+    }
+  ],
+  "apiRoutes": [
+    {
+      "path": "/api/export",
+      "methods": [
+        "POST"
+      ],
+      "handler": "jobCreate"
+    },
+    {
+      "path": "/api/export/:id",
+      "methods": [
+        "GET"
+      ],
+      "handler": "jobGet"
+    },
+    {
+      "path": "/api/export/:id/download",
+      "methods": [
+        "GET"
+      ],
+      "handler": "jobDownload"
+    },
+    {
+      "path": "/api/export/progress",
+      "methods": [
+        "GET"
+      ],
+      "handler": "jobProgressQuery"
+    },
+    {
+      "path": "/api/export/progress/:jobId",
+      "methods": [
+        "GET"
+      ],
+      "handler": "jobProgressGet"
+    },
+    {
+      "path": "/api/export/run",
+      "methods": [
+        "POST"
+      ],
+      "handler": "runHandler"
+    },
+    {
+      "path": "/api/export/history",
+      "methods": [
+        "GET"
+      ],
+      "handler": "historyListHandler"
+    },
+    {
+      "path": "/api/export/history/:jobId/download",
+      "methods": [
+        "GET"
+      ],
+      "handler": "historyDownloadHandler"
+    },
+    {
+      "path": "/api/export/app",
+      "methods": [
+        "GET"
+      ],
+      "handler": "appExport"
+    },
+    {
+      "path": "/api/export/app/collections",
+      "methods": [
+        "GET"
+      ],
+      "handler": "appCollections"
+    },
+    {
+      "path": "/api/export/app/run",
+      "methods": [
+        "POST"
+      ],
+      "handler": "appRun"
+    },
+    {
+      "path": "/api/export/app/download/:jobId",
+      "methods": [
+        "GET"
+      ],
+      "handler": "appJobDownload"
+    },
+    {
+      "path": "/api/export/batch",
+      "methods": [
+        "POST"
+      ],
+      "handler": "batch"
+    },
+    {
+      "path": "/api/export/import",
+      "methods": [
+        "POST"
+      ],
+      "handler": "importHandler"
+    },
+    {
+      "path": "/api/export/stats",
+      "methods": [
+        "GET"
+      ],
+      "handler": "stats"
+    },
+    {
+      "path": "/api/export/test-connection",
+      "methods": [
+        "POST"
+      ],
+      "handler": "testConnectionHandler"
+    },
+    {
+      "path": "/api/export/collections",
+      "methods": [
+        "GET"
+      ],
+      "handler": "collectionsList"
+    },
+    {
+      "path": "/api/export/documents/:collection",
+      "methods": [
+        "GET"
+      ],
+      "handler": "documentsGet"
+    },
+    {
+      "path": "/api/export/oracle-v2/collections",
+      "methods": [
+        "GET"
+      ],
+      "handler": "oracleV2Collections"
+    }
+  ]
+}

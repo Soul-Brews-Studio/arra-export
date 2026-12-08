@@ -1,6 +1,6 @@
 // ex-app.ts: the Export page's formats, table reads and graph, shared by the app routes (copy of src/routes/export/app.ts, which loads
 // tools/export-app/formats.ts and graph.ts at call time; those are ex-format.ts and ex-app-graph.ts here).
-import type { Database } from 'bun:sqlite';
+import type { Sql } from './ex-db.ts';
 import { graphRelationships } from './ex-app-graph.ts';
 import { extensionFor as baseExtension, formatCollection, normalizeRecords, type ExportRecord } from './ex-format.ts';
 import { findTable, selectRows, TABLES, type TableMeta } from './ex-tables.ts';
@@ -48,7 +48,7 @@ function csvCell(value: unknown): string {
   return `"${text.replaceAll('"', '""')}"`;
 }
 
-export async function allCollections(sqlite: Database, tenant?: string): Promise<Record<string, ExportRecord[]>> {
+export async function allCollections(sqlite: Sql, tenant?: string): Promise<Record<string, ExportRecord[]>> {
   return Object.fromEntries(TABLES.map((table) => [table.name, normalizeRecords(selectRows(sqlite, table, tenant))]));
 }
 
@@ -77,7 +77,7 @@ export function attachGraph(content: string, format: ExportFormat, relationships
 export const appJobs = new Map<string, ExportJob>();
 
 /** What GET /api/export/app and POST /api/export/app/run both do before they answer: the rows of one collection (or the graph). */
-export async function collectRows(sqlite: Database, collection: string, includeGraph: boolean, tenant?: string):
+export async function collectRows(sqlite: Sql, collection: string, includeGraph: boolean, tenant?: string):
   Promise<{ rows: ExportRecord[]; relationships: ExportRecord[]; isGraph: boolean; table?: TableMeta }> {
   const isGraph = collection === GRAPH_COLLECTION;
   const table = findTable(collection);

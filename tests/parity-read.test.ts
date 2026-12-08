@@ -1,12 +1,13 @@
 // The read-only routes against core's own, same request in, same answer out (status, content type, disposition, body text).
-// Core side: the real app (createApp, the whole middleware chain). Needs arra's checkout: ARRA_CORE=<path>, default ../arra-oracle-v3.
+// Core side: the real app (createApp, the whole middleware chain) while the checkout still has the routes, else its recorded answers
+// (tests/golden.ts). Needs arra's checkout either way (its migrations build the database): ARRA_CORE=<path>, default ../arra-oracle-v3.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { buildWorld, type World } from './core-app.ts';
 import { both } from './compare.ts';
 import { hasCore, post } from './helpers.ts';
 
 let w: World;
-beforeAll(async () => { if (hasCore) w = await buildWorld(); });
+beforeAll(async () => { if (hasCore) w = await buildWorld('parity-read'); });
 afterAll(() => w?.cleanup());
 
 const GETS = [

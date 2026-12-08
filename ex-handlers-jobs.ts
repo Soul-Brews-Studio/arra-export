@@ -9,8 +9,8 @@ import { SCHEMAS, validate } from './ex-validate.ts';
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
-export const jobCreate = route(({ body, request, tenant }) =>
-  validate(SCHEMAS.jobCreate, body, request) ?? reply({ job: defaultExportJobManager().create(normalizeExportRequest(body), tenant) }, 202));
+export const jobCreate = route(({ body, request, tenant, env }) =>
+  validate(SCHEMAS.jobCreate, body, request) ?? reply({ job: defaultExportJobManager().create(normalizeExportRequest(body), tenant, env) }, 202));
 
 export const jobGet = route(({ params, tenant }) => {
   const job = defaultExportJobManager().get(params.id, tenant);

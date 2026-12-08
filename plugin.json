@@ -1,9 +1,21 @@
 {
   "name": "export",
-  "version": "0.1.0",
-  "description": "Document export and import: job history, the Export page's collection downloads, batch ZIP, restore into a vector collection. Replaces the export extension of core.",
+  "version": "0.2.0",
+  "description": "Document export and import: job history, the Export page's collection downloads, batch ZIP, restore into a vector collection (/api/export/*). Replaces the export extension of core.",
   "entry": "./index.ts",
   "tier": "standard",
+  "sdk": "^0.2.3",
+  "host": {
+    "needs": [
+      "db",
+      "tenant",
+      "vector"
+    ],
+    "write": [
+      "db",
+      "vector"
+    ]
+  },
   "lifecycle": {
     "init": "init"
   },
@@ -93,7 +105,8 @@
       "methods": [
         "GET"
       ],
-      "handler": "appExport"
+      "handler": "appExport",
+      "timeoutMs": 25000
     },
     {
       "path": "/api/export/app/collections",
@@ -107,7 +120,8 @@
       "methods": [
         "POST"
       ],
-      "handler": "appRun"
+      "handler": "appRun",
+      "timeoutMs": 25000
     },
     {
       "path": "/api/export/app/download/:jobId",
@@ -121,21 +135,24 @@
       "methods": [
         "POST"
       ],
-      "handler": "batch"
+      "handler": "batch",
+      "timeoutMs": 25000
     },
     {
       "path": "/api/export/import",
       "methods": [
         "POST"
       ],
-      "handler": "importHandler"
+      "handler": "importHandler",
+      "rawBody": true
     },
     {
       "path": "/api/export/stats",
       "methods": [
         "GET"
       ],
-      "handler": "stats"
+      "handler": "stats",
+      "timeoutMs": 25000
     },
     {
       "path": "/api/export/test-connection",
@@ -156,7 +173,8 @@
       "methods": [
         "GET"
       ],
-      "handler": "documentsGet"
+      "handler": "documentsGet",
+      "timeoutMs": 25000
     },
     {
       "path": "/api/export/oracle-v2/collections",

@@ -7,7 +7,7 @@ import { hasCore, post } from './helpers.ts';
 import { SCHEMAS, validate } from '../ex-validate.ts';
 
 let w: World;
-beforeAll(async () => { if (hasCore) w = await buildWorld(); });
+beforeAll(async () => { if (hasCore) w = await buildWorld('validate'); });
 afterAll(() => w?.cleanup());
 
 const ROUTES: Array<[path: string, bodies: unknown[]]> = [

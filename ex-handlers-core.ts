@@ -1,7 +1,6 @@
 // ex-handlers-core.ts: POST /api/export/batch, GET /api/export/collections, GET /api/export/documents/:collection, GET /api/export/stats,
 // POST /api/export/test-connection, POST /api/export/import. Copies of batch / collections-list / documents-get / stats /
 // test-connection / import.ts.
-import { openDb } from './ex-db.ts';
 import { readOracleV2Documents } from './ex-docs.ts';
 import { EXPORT_FORMATS, extensionFor, formatCollection, graphRelationships, normalizeRecords, type ExportFormat, type ExportRecord } from './ex-format.ts';
 import { route } from './ex-handler.ts';
@@ -38,7 +37,7 @@ function makeFiles(collections: Record<string, ExportRecord[]>, names: string[],
 /** The tables batch lists: every drizzle schema table except audit_log (ex-tables.json marks it `batch: false`). */
 const batchCollections = (): string[] => TABLES.filter((table) => table.batch !== false).map((table) => table.name);
 
-export const batch = route(({ body, request }) => {
+export const batch = route(({ body, request, env }) => {
   const invalid = validate(SCHEMAS.batch, body, request);
   if (invalid) return invalid;
   const input = body as { collections: string[]; format: ExportFormat; includeGraph?: boolean };
@@ -48,7 +47,7 @@ export const batch = route(({ body, request }) => {
   const missing = names.find((name) => !available.has(name));
   if (missing) return reply({ error: `Unknown export collection: ${missing}`, collections: [...available].sort() }, 404);
 
-  const sqlite = openDb();
+  const sqlite = env.sql;
   const collections: Record<string, ExportRecord[]> = {};
   for (const name of names) collections[name] = normalizeRecords(selectRows(sqlite, findTable(name)!));   // core's batch does not scope by tenant
   return new Response(zip(makeFiles(collections, names, input.format, Boolean(input.includeGraph))), {
@@ -56,8 +55,8 @@ export const batch = route(({ body, request }) => {
   });
 });
 
-export const collectionsList = route(({ tenant }) => {
-  const sqlite = openDb();
+export const collectionsList = route(({ tenant, env }) => {
+  const sqlite = env.sql;
   return reply({
     collections: TABLES.map((table) => ({ name: table.name, rowCount: selectRows(sqlite, table, tenant).length, documentsUrl: `/api/v1/export/documents/${encodeURIComponent(table.name)}` })),
     formats: EXPORT_FORMATS,
@@ -65,8 +64,8 @@ export const collectionsList = route(({ tenant }) => {
   });
 });
 
-export const documentsGet = route(({ params, tenant }) => {
-  const sqlite = openDb();
+export const documentsGet = route(({ params, tenant, env }) => {
+  const sqlite = env.sql;
   if (params.collection === 'oracle_documents') {
     const documents = readOracleV2Documents(sqlite, tenant);
     return reply({ collection: params.collection, count: documents.length, documents });
@@ -77,9 +76,9 @@ export const documentsGet = route(({ params, tenant }) => {
   return reply({ collection: params.collection, count: rows.length, documents: rows });
 });
 
-export const stats = route(async () => reply(await buildExportStats()));
+export const stats = route(async ({ env }) => reply(await buildExportStats(env.sql)));
 
-export const testConnectionHandler = route(({ body, request }) => validate(SCHEMAS.testConnection, body, request) ?? reply(testConnection(body)));
+export const testConnectionHandler = route(({ body, request, env }) => validate(SCHEMAS.testConnection, body, request) ?? reply(testConnection(body, env.sql)));
 
-export const importHandler = route(({ request, body }) => importDocuments(request, body));
+export const importHandler = route(({ request, body, rawBody, env }) => importDocuments(request, body, env.vector, rawBody));
 

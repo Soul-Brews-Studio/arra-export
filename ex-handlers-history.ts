@@ -7,11 +7,11 @@ import { reply } from './ex-http.ts';
 import { createOracleV2Client } from './ex-v2-client.ts';
 import { SCHEMAS, validate } from './ex-validate.ts';
 
-export const runHandler = route(({ body, request, tenant }) =>
-  validate(SCHEMAS.historyRun, body, request) ?? historyRun(body as Parameters<typeof historyRun>[0], tenant));
+export const runHandler = route(({ body, request, tenant, writeTenant, env }) =>
+  validate(SCHEMAS.historyRun, body, request) ?? historyRun(env, body as Parameters<typeof historyRun>[1], tenant, writeTenant));
 
-export const historyListHandler = route(({ tenant }) => historyList(tenant));
-export const historyDownloadHandler = route(({ params, tenant }) => historyDownload(params.jobId, tenant));
+export const historyListHandler = route(({ tenant, env }) => historyList(env, tenant));
+export const historyDownloadHandler = route(({ params, tenant, env }) => historyDownload(env, params.jobId, tenant));
 
 export const oracleV2Collections = route(async ({ query, request }) => {
   const invalid = validate(SCHEMAS.v2Collections, query, request);

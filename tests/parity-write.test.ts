@@ -4,17 +4,17 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { buildWorld, type World } from './core-app.ts';
 import { hasCore, post, type Fetch } from './helpers.ts';
 import { both } from './compare.ts';
-import { defaultPort, setVectorPort } from '../ex-vector.ts';
-import { idOf, mockOracleV2, settle, step, viaPlugin, type Step } from './flow.ts';
+import { MODELS, useVector } from './host.ts';
+import { bothRuns, idOf, mockOracleV2, settle, step, viaPlugin, type Step } from './flow.ts';
 
 let w: World;
 let v2: ReturnType<typeof mockOracleV2>;
-beforeAll(async () => { if (!hasCore) return; w = await buildWorld(); v2 = mockOracleV2(); });
+beforeAll(async () => { if (!hasCore) return; w = await buildWorld('parity-write'); v2 = mockOracleV2(); });
 afterAll(() => { v2?.stop(); w?.cleanup(); });
 
 /** Run `flow` on core, then on the plugin; the two transcripts must be equal. */
 async function same(flow: (f: Fetch) => Promise<Step[]>): Promise<Step[]> {
-  const [a, b] = [await flow(w.core), await flow(viaPlugin)];
+  const [a, b] = await bothRuns(w.core, flow);
   expect(b).toEqual(a);
   return b;
 }
@@ -108,8 +108,8 @@ describe.skipIf(!hasCore)('POST /api/export/import: the answers that do not reac
     ['jsonl with a bad line', '/api/export/import?format=jsonl', '{"id":"a","document":"x"}\nnope'],
   ];
   test.each(cases)('%s', async (_name, path, body) => {
-    setVectorPort({ ...defaultPort, models: () => ({ 'bge-m3': {} }) });
+    useVector({ models: async () => MODELS, connect: async () => { throw new Error('no row reaches a store'); } });
     try { await both(w.core, path, { method: 'POST', headers: { 'content-type': 'text/plain' }, body }); }
-    finally { setVectorPort(null); }
+    finally { useVector(null); }
   });
 });

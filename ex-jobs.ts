@@ -7,9 +7,10 @@ import path from 'node:path';
 import { buildDataExportPayload } from './ex-build.ts';
 import { dataDir } from './ex-db.ts';
 import { resolveExportFormat, resolveExportSource, type ExportJobStatus, type ExportJobView, type ExportPayload, type ExportRequest } from './ex-model.ts';
-import { canRead, tenantPath } from './ex-tenant.ts';
+import { canRead, tenantPath } from './ex-scope.ts';
+import type { Env } from './ex-host.ts';
 
-export type ExportBuilder = (request: ExportRequest, progress: (value: number) => void) => Promise<ExportPayload>;
+export type ExportBuilder = (request: ExportRequest, progress: (value: number) => void, env: Env) => Promise<ExportPayload>;
 type StoredExportJob = ExportJobView & { filePath?: string };
 
 export interface ExportJobManagerOptions {
@@ -40,14 +41,14 @@ export function createExportJobManager(options: ExportJobManagerOptions = {}) {
   const newId = options.id ?? randomUUID;
   const now = options.now ?? (() => new Date());
 
-  async function run(job: StoredExportJob, request: ExportRequest): Promise<void> {
+  async function run(job: StoredExportJob, request: ExportRequest, env: Env): Promise<void> {
     try {
       setJobStatus(job, 'running', now);
       job.progress = 5;
       const payload = await build(request, (value) => {
         job.progress = clampProgress(value);
         job.updatedAt = now().toISOString();
-      });
+      }, env);
       const outputDir = options.outputDir ?? path.join(dataDir(), 'exports');
       const jobOutputDir = job.tenantId ? tenantPath(job.tenantId, outputDir) : outputDir;
       await mkdir(jobOutputDir, { recursive: true });
@@ -69,14 +70,14 @@ export function createExportJobManager(options: ExportJobManagerOptions = {}) {
   }
 
   return {
-    create(request: ExportRequest = {}, tenant?: string): ExportJobView {
+    create(request: ExportRequest = {}, tenant: string | undefined, env: Env): ExportJobView {
       const id = newId();
       const format = resolveExportFormat(request.format);
       const source = resolveExportSource(format, request.source);
       const timestamp = now().toISOString();
       const job: StoredExportJob = { id, tenantId: tenant, status: 'queued', format, source, collection: request.collection, progress: 0, createdAt: timestamp, updatedAt: timestamp };
       jobs.set(id, job);
-      queueMicrotask(() => void run(job, { ...request, format, source }));
+      queueMicrotask(() => void run(job, { ...request, format, source }, env));
       return jobView(job);
     },
 

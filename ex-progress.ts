@@ -1,6 +1,6 @@
 // ex-progress.ts: remembered job snapshots and the SSE stream of the two progress routes (copy of src/routes/export/progress.ts;
 // the tenant is passed in instead of read from core's AsyncLocalStorage).
-import { canRead } from './ex-tenant.ts';
+import { canRead } from './ex-scope.ts';
 import type { ExportJobView } from './ex-model.ts';
 
 export type ExportProgressSnapshot = {

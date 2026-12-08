@@ -4,6 +4,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { hostDb } from './host.ts';
 import { CORE, hasCore, root } from './helpers.ts';
 
 const tmp = mkdtempSync(join(tmpdir(), 'arra-export-adopt-'));
@@ -53,12 +54,11 @@ describe.skipIf(!hasCore)('adopting core\'s export_jobs', () => {
 
   test('init says degraded when the table is not there (a database the migration never reached)', async () => {
     const { init } = await import('../ex-init.ts');
-    const { closeDbs } = await import('../ex-db.ts');
-    const path = join(tmp, 'bare.db');
     const { Database } = await import('bun:sqlite');
-    new Database(path).run('CREATE TABLE other (id integer)');
-    const saved = process.env.ORACLE_DB_PATH; process.env.ORACLE_DB_PATH = path; closeDbs();
-    try { expect(() => init()).toThrow('export_jobs table is missing'); }
-    finally { if (saved === undefined) delete process.env.ORACLE_DB_PATH; else process.env.ORACLE_DB_PATH = saved; closeDbs(); }
+    const bare = new Database(join(tmp, 'bare.db'));
+    bare.run('CREATE TABLE other (id integer)');
+    expect(() => init({ host: { db: hostDb(bare) } as never })).toThrow('export_jobs table is missing');
+    bare.run('CREATE TABLE export_jobs (id integer)');
+    expect(init({ host: { db: hostDb(bare) } as never })).toEqual({ ok: true });
   });
 });

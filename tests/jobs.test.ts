@@ -19,7 +19,7 @@ describe('createExportJobManager', () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
     const m = createExportJobManager({ outputDir: fx.dir, id: () => 'job-a', now: () => new Date('2026-12-08T00:00:00.000Z'), build: async (_r, progress) => { progress(40); await gate; return { data: 'ünï', contentType: 'text/plain', extension: 'tx/t' }; } });
-    const made = m.create({ format: 'csv' });
+    const made = m.create({ format: 'csv' }, undefined, fx.env());
     expect(made).toMatchObject({ id: 'job-a', status: 'queued', format: 'csv', source: 'vector', progress: 0, createdAt: '2026-12-08T00:00:00.000Z' });
     await Bun.sleep(10);
     expect(m.get('job-a')).toMatchObject({ status: 'running', progress: 40 });
@@ -31,13 +31,13 @@ describe('createExportJobManager', () => {
   });
   test('a builder that throws makes a failed job with the message, progress 100', async () => {
     const m = createExportJobManager({ outputDir: fx.dir, build: async () => { throw new Error('no space'); } });
-    const { id } = m.create({});
+    const { id } = m.create({}, undefined, fx.env());
     expect(await settled(m, id)).toMatchObject({ status: 'failed', progress: 100, error: 'no space' });
     expect(await m.download(id)).toMatchObject({ ok: false, status: 409, body: { error: 'Export job is not ready' } });
   });
   test('download: the file with core\'s three headers; unknown id is 404', async () => {
     const m = createExportJobManager({ outputDir: fx.dir, id: () => 'job-d', build: async () => ({ data: '{}', contentType: 'application/json', extension: 'json' }) });
-    m.create({}); await settled(m, 'job-d');
+    m.create({}, undefined, fx.env()); await settled(m, 'job-d');
     const res = await m.download('job-d');
     expect(res.ok).toBe(true);
     if (res.ok) expect([res.response.headers.get('content-type'), res.response.headers.get('content-disposition'), res.response.headers.get('x-export-job-id'), await res.response.text()])
@@ -46,7 +46,7 @@ describe('createExportJobManager', () => {
   });
   test('a tenant\'s job is invisible to another tenant, visible to itself and to a request that names none; its file lands in the tenant folder', async () => {
     const m = createExportJobManager({ outputDir: join(fx.dir, 'exports'), id: () => 'job-t', build: async () => ({ data: 'x', contentType: 'text/plain', extension: 'txt' }) });
-    m.create({}, 'acme'); await settled(m, 'job-t', 'acme');
+    m.create({}, 'acme', fx.env()); await settled(m, 'job-t', 'acme');
     expect(m.get('job-t', 'zeta')).toBeNull();
     expect((await m.download('job-t', 'zeta')).ok).toBe(false);
     expect(m.get('job-t')?.status).toBe('completed');

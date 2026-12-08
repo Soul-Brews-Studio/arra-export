@@ -1,6 +1,6 @@
 // ex-docs.ts: the oracle_documents rows with their FTS text and concepts, as GET /api/export/documents/oracle_documents answers
 // (copy of readOracleV2Documents in tools/export-app/documents.ts, which stays in core for the CLI; the tenant is passed in).
-import type { Database } from 'bun:sqlite';
+import type { Sql } from './ex-db.ts';
 import { normalizeRecords, type ExportRecord } from './ex-format.ts';
 
 type FtsRow = { content?: unknown; concepts?: unknown };
@@ -13,7 +13,7 @@ export interface OracleV2DocumentExport {
   metadata: ExportRecord;
 }
 
-export function readOracleV2Documents(sqlite: Database, tenantId?: string): OracleV2DocumentExport[] {
+export function readOracleV2Documents(sqlite: Sql, tenantId?: string): OracleV2DocumentExport[] {
   if (!tableExists(sqlite, 'oracle_documents')) throw new Error('oracle_documents table not found');
   const columns = tableColumns(sqlite, 'oracle_documents');
   if (!columns.includes('id')) throw new Error('oracle_documents.id column not found');
@@ -38,7 +38,7 @@ export function readOracleV2Documents(sqlite: Database, tenantId?: string): Orac
   });
 }
 
-function selectDocumentRows(sqlite: Database, columns: string[], tenantId?: string): ExportRecord[] {
+function selectDocumentRows(sqlite: Sql, columns: string[], tenantId?: string): ExportRecord[] {
   const selectList = columns.map((column) => `${quoteIdent(column)} AS ${quoteIdent(column)}`).join(', ');
   const order = columns.includes('source_file') ? 'source_file, id' : 'id';
   if (tenantId && !columns.includes('tenant_id')) return [];
@@ -53,26 +53,37 @@ function selectDocumentRows(sqlite: Database, columns: string[], tenantId?: stri
   ).all();
 }
 
-function createFtsReader(sqlite: Database): ((id: string) => FtsRow[]) | undefined {
+/** The FTS rows of a document, by id. Read in one pass in rowid order (the order a lookup by id returns them in). Core asked once per document,
+ *  and `id` is an UNINDEXED column of a virtual table, so each ask is a full scan of it: about 0.4 s on a 524,191-document index, over a day
+ *  for the whole route. One scan costs what one ask did. Built on first use, so an empty export does not read the table. */
+function createFtsReader(sqlite: Sql): ((id: string) => FtsRow[]) | undefined {
   if (!tableExists(sqlite, 'oracle_fts')) return undefined;
   const columns = tableColumns(sqlite, 'oracle_fts');
   if (!columns.includes('id')) return undefined;
   const content = columns.includes('content') ? quoteIdent('content') : "'' AS content";
   const concepts = columns.includes('concepts') ? quoteIdent('concepts') : "'' AS concepts";
-  const query = sqlite.query<FtsRow, [string]>(
-    `SELECT ${content}, ${concepts} FROM ${quoteIdent('oracle_fts')} WHERE id = ?`,
-  );
-  return (id: string) => query.all(id);
+  let byId: Map<string, FtsRow[]> | undefined;
+  return (id: string) => {
+    if (!byId) {
+      byId = new Map();
+      for (const row of sqlite.query<FtsRow & { id: unknown }, []>(`SELECT ${quoteIdent('id')} AS id, ${content}, ${concepts} FROM ${quoteIdent('oracle_fts')} ORDER BY rowid`).all()) {
+        const key = text(row.id);
+        const list = byId.get(key);
+        if (list) list.push({ content: row.content, concepts: row.concepts }); else byId.set(key, [{ content: row.content, concepts: row.concepts }]);
+      }
+    }
+    return byId.get(id) ?? [];
+  };
 }
 
-function tableExists(sqlite: Database, name: string): boolean {
+function tableExists(sqlite: Sql, name: string): boolean {
   const row = sqlite.query<{ name: string }, [string]>(
     "SELECT name FROM sqlite_master WHERE name = ? AND type IN ('table', 'view')",
   ).get(name);
   return Boolean(row);
 }
 
-function tableColumns(sqlite: Database, table: string): string[] {
+function tableColumns(sqlite: Sql, table: string): string[] {
   return sqlite.query<{ name: string }, []>(`PRAGMA table_info(${quoteIdent(table)})`)
     .all()
     .map((row) => row.name)

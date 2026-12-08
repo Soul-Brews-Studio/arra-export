@@ -6,7 +6,7 @@ import path from 'node:path';
 import { dataDir } from './ex-db.ts';
 import type { ExportHistoryJob } from './ex-model.ts';
 import { rememberExportProgress } from './ex-progress.ts';
-import { tenantPath } from './ex-tenant.ts';
+import { tenantPath } from './ex-scope.ts';
 import { formatOracleV2DocumentsCsv } from './ex-v2-csv.ts';
 import { createOracleV2Client, type OracleV2Document } from './ex-v2-client.ts';
 import { formatOracleV2DocumentsMarkdown } from './ex-v2-md.ts';

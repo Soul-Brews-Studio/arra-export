@@ -8,19 +8,19 @@ import {
   type ExportFormat, type ExportJob,
 } from './ex-app.ts';
 import { tableRowCounts } from './ex-count.ts';
-import { dataDir, openDb } from './ex-db.ts';
+import { dataDir, type Sql } from './ex-db.ts';
 import { route } from './ex-handler.ts';
 import { recordExportHistory } from './ex-history.ts';
 import { reply } from './ex-http.ts';
 import { rememberExportProgress } from './ex-progress.ts';
 import { countQuery, findTable } from './ex-tables.ts';
-import { canRead, tenantPath } from './ex-tenant.ts';
+import { canRead, tenantPath } from './ex-scope.ts';
 import { SCHEMAS, validate } from './ex-validate.ts';
 
 const invalidFormat = (format: unknown) => reply({ error: 'Invalid format', format, formats: APP_EXPORT_FORMATS }, 400);
 const unknownCollection = (name: string) => reply({ error: `Unknown export collection: ${name}` }, 404);
 
-export const appExport = route(async ({ query, request, tenant }) => {
+export const appExport = route(async ({ query, request, tenant, env }) => {
   const invalid = validate(SCHEMAS.appExport, query, request);
   if (invalid) return invalid;
   const format = query.format ?? 'json';
@@ -28,7 +28,7 @@ export const appExport = route(async ({ query, request, tenant }) => {
   if (query.collection !== GRAPH_COLLECTION && !findTable(query.collection)) return unknownCollection(query.collection);
 
   const includeGraph = truthy(query.includeGraph);
-  const { rows, relationships, isGraph } = await collectRows(openDb(), query.collection, includeGraph, tenant);
+  const { rows, relationships, isGraph } = await collectRows(env.sql, query.collection, includeGraph, tenant);
   if (!isGraph && rows.length === 0) return reply({ error: 'Collection is empty', collection: query.collection }, 404);
 
   const base = formatRows(query.collection, rows, format);
@@ -38,18 +38,18 @@ export const appExport = route(async ({ query, request, tenant }) => {
 });
 
 /** Counts per table, but never wait more than `ms` for a cold count: the answer then says `counting: true`. */
-async function countsWithin(tenant: string | undefined, ms: number): Promise<Record<string, number> | undefined> {
-  const counting = tableRowCounts(openDb(), TABLES.map((table) => [table.name, countQuery(table, tenant)]));
+async function countsWithin(sql: Sql, tenant: string | undefined, ms: number): Promise<Record<string, number> | undefined> {
+  const counting = tableRowCounts(sql, TABLES.map((table) => [table.name, countQuery(table, tenant)]));
   return Promise.race([counting.catch(() => undefined), Bun.sleep(ms).then(() => undefined)]);
 }
 
-export const appCollections = route(async ({ tenant }) => {
-  const counts = await countsWithin(tenant, 2_000);
+export const appCollections = route(async ({ tenant, env }) => {
+  const counts = await countsWithin(env.sql, tenant, 2_000);
   const collections = TABLES.map((table) => ({ name: table.name, rowCount: counts ? counts[table.name] ?? 0 : null }));
   return reply({ collections, ...(counts ? {} : { counting: true }), formats: APP_EXPORT_FORMATS, graph: { collection: GRAPH_COLLECTION } });
 });
 
-export const appRun = route(async ({ body, request, tenant }) => {
+export const appRun = route(async ({ body, request, tenant, env }) => {
   const invalid = validate(SCHEMAS.appRun, body, request);
   if (invalid) return invalid;
   const input = body as { collection: string; format?: string; includeGraph?: boolean };
@@ -57,7 +57,7 @@ export const appRun = route(async ({ body, request, tenant }) => {
   if (!isExportFormat(format)) return invalidFormat(format);
   if (input.collection !== GRAPH_COLLECTION && !findTable(input.collection)) return unknownCollection(input.collection);
 
-  const { rows, relationships, isGraph } = await collectRows(openDb(), input.collection, Boolean(input.includeGraph), tenant);
+  const { rows, relationships, isGraph } = await collectRows(env.sql, input.collection, Boolean(input.includeGraph), tenant);
   if (!isGraph && rows.length === 0) return reply({ error: 'Collection is empty', collection: input.collection }, 404);
   const base = formatRows(input.collection, rows, format);
   const content = !isGraph && input.includeGraph ? attachGraph(base, format, relationships) : base;
@@ -75,7 +75,7 @@ export const appRun = route(async ({ body, request, tenant }) => {
     mimeType: mimeType(format), rowCount: rows.length, relationshipCount: relationships.length, sizeBytes, createdAt: new Date().toISOString(),
   };
   appJobs.set(jobId, job);
-  recordExportHistory({ id: jobId, tenantId: tenant, collection: job.collection, format: job.format, timestamp: Date.parse(job.createdAt), status: 'completed' });
+  recordExportHistory(env.db, { id: jobId, tenantId: tenant, collection: job.collection, format: job.format, timestamp: Date.parse(job.createdAt), status: 'completed' });
   rememberExportProgress({ id: jobId, jobId, tenantId: tenant, status: 'completed', progress: 100, updatedAt: job.createdAt, downloadUrl, filename, fileSizeEstimate: sizeBytes, sizeBytes });
   return reply({ ...job, filePath: undefined, status: 'completed', progress: 100, downloadUrl });
 });

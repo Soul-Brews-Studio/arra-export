@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Database } from 'bun:sqlite';
 import { installCopy } from './core-app.ts';
-import { CORE, hasCore, manifest } from './helpers.ts';
+import { CORE, coreHasExport, hasCore, manifest } from './helpers.ts';
 
 const tmp = mkdtempSync(join(tmpdir(), 'arra-export-contract-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -47,8 +47,11 @@ describe.skipIf(!hasCore)('the loader accepts the plugin', () => {
     expect([...found.def.provides].sort()).toEqual(['api', 'menu', 'page']);
   });
 
-  test('the same name as the built-in catalog entry, so the saved on/off state carries over', async () => {
+  test('core has no built-in `export` any more, and says where it went; the name is the plugin\'s, so the saved on/off state carries over (checked once the routes are gone from the checkout)', async () => {
+    if (coreHasExport) return;
     const { BUILTIN_PLUGINS } = await arra('catalog/builtin.ts');
-    expect(BUILTIN_PLUGINS.find((p: any) => p.name === 'export')).toMatchObject({ tier: 'standard', extensions: ['export'], pages: [{ path: '/export' }] });
+    const { MOVED } = await arra('catalog/moved.ts');
+    expect(BUILTIN_PLUGINS.find((p: any) => p.name === 'export')).toBeUndefined();
+    expect(MOVED.export).toEqual({ repo: 'Soul-Brews-Studio/arra-export', paths: ['/api/export'] });
   });
 });

@@ -19,8 +19,8 @@ describe('hygiene', () => {
   test('only tests/ and scripts/ reach for an arra checkout, and only by a path they are given', () => {
     for (const f of code) expect([f, /ARRA_CORE|arra-oracle-v3/.test(read(f))]).toEqual([f, false]);
   });
-  test('every ts, mjs, json, md and justfile is at most 250 lines (ex-tables.json is generated: one table a line)', () => {
-    for (const f of all.filter((n) => /\.(ts|mjs|json|md|yml)$|(^|\/)justfile$/.test(n))) expect([f, read(f).split('\n').length <= 250 || f === 'ex-tables.json']).toEqual([f, true]);
+  test('every ts, mjs, json, md and justfile is at most 250 lines (ex-tables.json and tests/golden/ are recorded data: one entry a line; plugin-sdk.d.ts is generated)', () => {
+    for (const f of all.filter((n) => /\.(ts|mjs|json|md|yml)$|(^|\/)justfile$/.test(n))) expect([f, read(f).split('\n').length <= 250 || f === 'ex-tables.json' || f.startsWith('tests/golden/')]).toEqual([f, true]);
   });
   test('no ip address, tailnet name, key or token in any file', () => {
     for (const f of all.filter((n) => !n.startsWith('tests/'))) {

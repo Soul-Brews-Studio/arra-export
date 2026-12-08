@@ -5,10 +5,10 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { buildWorld, type World } from './core-app.ts';
 import { steady } from './compare.ts';
-import { hasCore, post } from './helpers.ts';
+import { CORE, hasCore, post } from './helpers.ts';
 
 let w: World;
-beforeAll(async () => { if (hasCore) w = await buildWorld(); });
+beforeAll(async () => { if (hasCore) w = await buildWorld('wire'); });
 afterAll(() => w?.cleanup());
 
 const text = async (res: Response) => ({ status: res.status, body: steady(await res.text()) });
@@ -46,40 +46,53 @@ describe.skipIf(!hasCore)('through the real loader', () => {
   });
 });
 
-describe.skipIf(!hasCore)('POST /api/export/import through the loader (the host parses the body first)', () => {
+describe.skipIf(!hasCore)('POST /api/export/import through the loader (host.vector, and the host parses the body first)', () => {
   const rows = [{ id: 'r1', document: 'hello', metadata: { a: 1 } }, { id: 'r2', document: 'world' }];
-  test('without a vector port the answer says why (501), after the payload has been read and checked', async () => {
-    const res = await w.wired('/api/export/import', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(rows) });
-    expect(res.status).toBe(501);
-    expect(((await res.json()) as any).message).toContain('vector stores are not reachable');
-    const bad = await w.wired('/api/export/import', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: 'not rows' });
-    expect(bad.status).toBe((await w.core('/api/export/import', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: 'not rows' })).status);
+  const text = (body: string) => ({ method: 'POST', headers: { 'content-type': 'text/plain' }, body });
+  let backend: { setHostVectorBackend(b: unknown): void };
+  const added: unknown[][] = [];
+  const models = { 'bge-m3': { collection: 'oracle_knowledge_bge_m3', model: 'bge-m3', adapter: 'lancedb' } };
+  const store = (fail?: string) => async () => ({ query: async () => ({}), addDocuments: async (d: unknown[]) => { if (fail) throw new Error(fail); added.push(d); } });
+  beforeAll(async () => { backend = await import(join(CORE, 'src/plugins/sdk/vector.ts')); });
+  afterAll(() => backend?.setHostVectorBackend(null));
+
+  test('json, text, jsonl and multipart bodies all reach the store core lends (host.write vector)', async () => {
+    backend.setHostVectorBackend({ models: () => models, store: store(), embedder: () => ({ embed: async () => [] }) });
+    const form = new FormData(); form.set('file', new File([JSON.stringify(rows)], 'rows.json', { type: 'application/json' })); form.set('collection', 'bge-m3');
+    const sent = [
+      { init: { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(rows) } },
+      { init: text(JSON.stringify(rows)) },
+      { init: text(rows.map((r) => JSON.stringify(r)).join('\n')), format: 'jsonl' },
+      { init: { method: 'POST', body: form } },
+    ];
+    for (const { init, format } of sent as Array<{ init: RequestInit; format?: string }>) {
+      const res = await w.wired(`/api/export/import?format=${format ?? 'json'}`, init);
+      const body = await res.json() as any;
+      expect([res.status, body.imported, body.skipped, body.collection]).toEqual([200, 2, 0, 'bge-m3']);
+    }
+    expect(added.length).toBe(4);
+    expect((added[0] as any[]).map((d) => d.id)).toEqual(['r1', 'r2']);
   });
-  test('json, text, jsonl and multipart bodies all reach the store', async () => {
-    const { setVectorPort } = await pluginModule('ex-vector.ts');
-    const added: unknown[][] = [];
-    setVectorPort({ models: () => ({ 'bge-m3': {} }), store: () => ({ connect: async () => {}, ensureCollection: async () => {}, addDocuments: async (d: unknown[]) => { added.push(d); } }),
-      exportPayload: async () => '', markdownSections: async () => '', formatInfo: () => undefined });
-    try {
-      const form = new FormData(); form.set('file', new File([JSON.stringify(rows)], 'rows.json', { type: 'application/json' })); form.set('collection', 'bge-m3');
-      const sent = [
-        { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(rows) },
-        { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(rows) },
-        { method: 'POST', headers: { 'content-type': 'text/plain' }, body: rows.map((r) => JSON.stringify(r)).join('\n'), format: 'jsonl' },
-        { method: 'POST', body: form },
-      ];
-      for (const { format, ...init } of sent as Array<RequestInit & { format?: string }>) {
-        const res = await w.wired(`/api/export/import?format=${format ?? 'json'}`, init);
-        const body = await res.json() as any;
-        expect([res.status, body.imported, body.skipped]).toEqual([200, 2, 0]);
-      }
-      expect(added.length).toBe(4);
-      expect((added[0] as any[]).map((d) => d.id)).toEqual(['r1', 'r2']);
-      // KNOWN GAP: a raw body with a content type the host has no parser for (application/x-ndjson) arrives empty; core reads it itself
-      const raw = { method: 'POST', headers: { 'content-type': 'application/x-ndjson' }, body: rows.map((r) => JSON.stringify(r)).join('\n') };
-      expect([(await w.core('/api/export/import?format=jsonl', raw)).status, (await w.wired('/api/export/import?format=jsonl', raw)).status]).toEqual([200, 400]);
-      expect((await w.wired('/api/export/import?collection=nope', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(rows) })).status).toBe(404);
-    } finally { setVectorPort(null); }
+  test('an unknown collection is 404, a bad payload 400 as in core, a store that fails 500 with its message', async () => {
+    backend.setHostVectorBackend({ models: () => models, store: store('store down'), embedder: () => ({ embed: async () => [] }) });
+    expect((await w.wired('/api/export/import?collection=nope', text(JSON.stringify(rows)))).status).toBe(404);
+    const bad = await w.wired('/api/export/import', text('not rows'));
+    expect(bad.status).toBe((await w.core('/api/export/import', text('not rows'))).status);
+    expect(await (await w.wired('/api/export/import', text(JSON.stringify(rows)))).json()).toMatchObject({ error: 'Export import failed', message: 'store down' });
+  });
+  test('a raw body with a content type the host has no parser for (application/x-ndjson) reaches the handler as bytes (rawBody: true, SDK 0.2.3): core 200, plugin 200, the same rows in the store', async () => {
+    backend.setHostVectorBackend({ models: () => models, store: store(), embedder: () => ({ embed: async () => [] }) });
+    const before = added.length;
+    const raw = { method: 'POST', headers: { 'content-type': 'application/x-ndjson' }, body: rows.map((r) => JSON.stringify(r)).join('\n') };
+    const [a, b] = [await w.core('/api/export/import?format=jsonl', raw), await w.wired('/api/export/import?format=jsonl', raw)];
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(await b.json()).toMatchObject({ success: true, collection: 'bge-m3', format: 'jsonl', imported: 2, skipped: 0 });
+    expect((added[before] as any[]).map((d) => d.id)).toEqual(['r1', 'r2']);
+    // bytes that are not text survive too: UTF-8 in a document, and `+`, `%` and `&` a form decoder would change
+    const odd = { id: 'u1', document: 'a+b %41 & ก' };
+    const sent = await w.wired('/api/export/import?format=jsonl', { method: 'POST', headers: { 'content-type': 'application/x-ndjson' }, body: JSON.stringify(odd) });
+    expect(sent.status).toBe(200);
+    expect((added.at(-1) as any[])[0].document).toBe(odd.document);
   });
 });
 

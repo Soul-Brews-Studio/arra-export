@@ -5,7 +5,7 @@
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { exportSizeOf } from './ex-count.ts';
-import { dataDir, openDb } from './ex-db.ts';
+import { dataDir, type Sql } from './ex-db.ts';
 import { quote, TABLES, type ColType, type TableMeta } from './ex-tables.ts';
 
 function jsonBytesSql(ident: string, type: ColType): string {
@@ -49,8 +49,8 @@ async function newestFileMtime(dir: string): Promise<Date | undefined> {
   return latest;
 }
 
-export async function buildExportStats(exportDir = path.join(dataDir(), 'export-app')) {
-  const { rows: totalDocs, bytes } = await exportSizeOf(openDb(), TABLES.map(exportSizeQuery));
+export async function buildExportStats(sql: Sql, exportDir = path.join(dataDir(), 'export-app')) {
+  const { rows: totalDocs, bytes } = await exportSizeOf(sql, TABLES.map(exportSizeQuery));
   const lastExport = await newestFileMtime(exportDir);
   return { collections: TABLES.length, totalDocs, totalSize: formatExportSize(bytes), ...(lastExport ? { lastExport } : {}) };
 }
